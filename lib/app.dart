@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'dart:io';
 import 'screens/dashboard_screen.dart';
 import 'screens/insights_screen.dart';
 import 'services/health_repository.dart';
@@ -8,19 +8,19 @@ import 'services/mock_health_repository.dart';
 
 class HealthInsightsApp extends StatelessWidget {
   final HealthRepository? healthRepository;
+  final bool isDemoMode;
 
   const HealthInsightsApp({
-      Key? key,
+    super.key,
     this.healthRepository,
-  }) : super(key: key);
+    this.isDemoMode = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // Use mock repository for Android or if no repository provided
+    final demoMode = isDemoMode || defaultTargetPlatform == TargetPlatform.android;
     final repo = healthRepository ??
-        (Platform.isIOS
-            ? HealthKitRepository()
-            : MockHealthRepository());
+        (demoMode ? MockHealthRepository() : HealthKitRepository());
 
     return MaterialApp(
       title: 'Health Insights',
@@ -31,18 +31,23 @@ class HealthInsightsApp extends StatelessWidget {
           brightness: Brightness.light,
         ),
       ),
-      home: HealthInsightsHome(healthRepository: repo),
+      home: HealthInsightsHome(
+        healthRepository: repo,
+        isDemoMode: demoMode,
+      ),
     );
   }
 }
 
 class HealthInsightsHome extends StatefulWidget {
   final HealthRepository healthRepository;
+  final bool isDemoMode;
 
   const HealthInsightsHome({
-      Key? key,
+    super.key,
     required this.healthRepository,
-  }) : super(key: key);
+    required this.isDemoMode,
+  });
 
   @override
   State<HealthInsightsHome> createState() => _HealthInsightsHomeState();
@@ -57,8 +62,14 @@ class _HealthInsightsHomeState extends State<HealthInsightsHome> {
   void initState() {
     super.initState();
     _screens = [
-      DashboardScreen(healthRepository: widget.healthRepository),
-      InsightsScreen(healthRepository: widget.healthRepository),
+      DashboardScreen(
+        healthRepository: widget.healthRepository,
+        isDemoMode: widget.isDemoMode,
+      ),
+      InsightsScreen(
+        healthRepository: widget.healthRepository,
+        isDemoMode: widget.isDemoMode,
+      ),
     ];
   }
 

@@ -39,6 +39,21 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsWidgets);
     });
 
+    testWidgets('Android demo mode banner is shown when enabled', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            healthRepository: repository,
+            isDemoMode: true,
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('Android emulator mode'), findsWidgets);
+    });
+
     testWidgets('Error state is shown on failure', (WidgetTester tester) async {
       final failingRepo = MockHealthRepository(shouldFail: true);
 

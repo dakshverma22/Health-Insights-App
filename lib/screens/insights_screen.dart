@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 import '../models/daily_health_summary.dart';
 import '../services/health_repository.dart';
+import '../widgets/demo_mode_card.dart';
 import '../widgets/loading_state.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/no_data_state.dart';
 
 class InsightsScreen extends StatefulWidget {
   final HealthRepository healthRepository;
+  final bool isDemoMode;
 
   const InsightsScreen({
-    Key? key,
+    super.key,
     required this.healthRepository,
-  }) : super(key: key);
+    this.isDemoMode = false,
+  });
 
   @override
   State<InsightsScreen> createState() => _InsightsScreenState();
@@ -99,7 +102,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Insights'),
+        title: Text(widget.isDemoMode ? 'Android Demo Insights' : 'Insights'),
         centerTitle: true,
         elevation: 0,
       ),
@@ -124,6 +127,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
               child: ListView(
                 padding: EdgeInsets.all(16),
                 children: [
+                  if (widget.isDemoMode) ...[
+                    DemoModeCard(
+                      title: 'Android emulator mode',
+                      description:
+                          'Insights are calculated from simulated health data so you can test the full flow on Android.',
+                    ),
+                    SizedBox(height: 16),
+                  ],
                   NoDataState(
                     title: 'Not Enough Data',
                     description:
@@ -145,6 +156,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
             child: ListView(
               padding: EdgeInsets.all(16),
               children: [
+                if (widget.isDemoMode) ...[
+                  DemoModeCard(
+                    title: 'Android emulator mode',
+                    description:
+                        'These insights use generated data, so they are easy to test without a real device.',
+                  ),
+                  SizedBox(height: 16),
+                ],
                 SizedBox(height: 8),
                 MetricCard(
                   title: '7-Day Average Steps',

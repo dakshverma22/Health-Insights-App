@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/daily_health_summary.dart';
 import '../services/health_repository.dart';
+import '../widgets/demo_mode_card.dart';
 import '../widgets/loading_state.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/no_data_state.dart';
@@ -8,11 +9,13 @@ import '../widgets/permission_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   final HealthRepository healthRepository;
+  final bool isDemoMode;
 
   const DashboardScreen({
-      Key? key,
+    super.key,
     required this.healthRepository,
-  }) : super(key: key);
+    this.isDemoMode = false,
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -95,7 +98,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Health Dashboard'),
+        title: Text(widget.isDemoMode ? 'Android Demo Dashboard' : 'Health Dashboard'),
         centerTitle: true,
         elevation: 0,
       ),
@@ -122,10 +125,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: ListView(
                 padding: EdgeInsets.all(16),
                 children: [
+                  if (widget.isDemoMode) ...[
+                    DemoModeCard(
+                      title: 'Android emulator mode',
+                      description:
+                          'This app is using simulated health data so you can test it without any Apple Health settings.',
+                    ),
+                    SizedBox(height: 16),
+                  ],
                   PermissionCard(
-                    title: 'HealthKit Access Required',
+                    title: widget.isDemoMode ? 'Demo data ready' : 'HealthKit Access Required',
                     description:
-                        'This app needs access to your health data to display your step count and sleep information.',
+                        widget.isDemoMode
+                            ? 'No permission prompt is needed on Android. Use the sample data below and refresh anytime.'
+                            : 'This app needs access to your health data to display your step count and sleep information.',
                     onRequestPermission: _requestPermission,
                     isLoading: _isRequestingPermission,
                   ),
@@ -222,6 +235,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ListView(
                   padding: EdgeInsets.all(16),
                   children: [
+                    if (widget.isDemoMode) ...[
+                      DemoModeCard(
+                        title: 'Demo data active',
+                        description:
+                            'You can run this screen on an Android emulator with simulated step and sleep data.',
+                      ),
+                      SizedBox(height: 16),
+                    ],
                     NoDataState(
                       title: 'No Health Data Yet',
                       description:
@@ -238,6 +259,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: ListView(
                 padding: EdgeInsets.all(16),
                 children: [
+                  if (widget.isDemoMode) ...[
+                    DemoModeCard(
+                      title: 'Android emulator mode',
+                      description:
+                          'These values are simulated so you can use the app without HealthKit setup.',
+                    ),
+                    SizedBox(height: 16),
+                  ],
                   SizedBox(height: 8),
                   MetricCard(
                     title: 'Today\'s Steps',

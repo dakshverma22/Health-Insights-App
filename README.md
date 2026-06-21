@@ -1,11 +1,11 @@
 # Health Insights App
 
-Small Flutter app that reads HealthKit step and sleep data and shows a
-dashboard and insights.
+Small Flutter app that reads HealthKit step and sleep data on iOS, and uses
+generated demo data on Android so it runs cleanly on an emulator.
 
 Features
 - iOS HealthKit integration (read-only)
-- Mock repository for Android and local testing
+- Mock repository for Android emulators and local testing
 - 7-day aggregation and "most active day" insight
 - Tests for aggregation and UI states
 
@@ -24,8 +24,9 @@ iOS setup
 - Test on a real iOS device; the simulator may not provide HealthKit data.
 
 Notes
-- The app uses the `health` package for HealthKit access.
-- On non-iOS platforms the app uses a mock repository and shows an unsupported/placeholder UI.
+- The app uses the `health` package for HealthKit access on iOS.
+- On Android the app automatically switches to demo data, so no HealthKit setup is required.
+- This makes the Android emulator the easiest place to try the full UI flow.
 
 Development
 - Domain model: `lib/models/daily_health_summary.dart`
