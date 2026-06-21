@@ -6,6 +6,9 @@ import 'services/health_repository.dart';
 import 'services/health_kit_repository.dart';
 import 'services/mock_health_repository.dart';
 
+/// Set via `--dart-define=DEMO_MODE=true` to use sample data (tests/emulators).
+const bool kDemoMode = bool.fromEnvironment('DEMO_MODE', defaultValue: false);
+
 class HealthInsightsApp extends StatelessWidget {
   final HealthRepository? healthRepository;
   final bool isDemoMode;
@@ -13,12 +16,12 @@ class HealthInsightsApp extends StatelessWidget {
   const HealthInsightsApp({
     super.key,
     this.healthRepository,
-    this.isDemoMode = false,
+    this.isDemoMode = kDemoMode,
   });
 
   @override
   Widget build(BuildContext context) {
-    final demoMode = isDemoMode || defaultTargetPlatform == TargetPlatform.android;
+    final demoMode = isDemoMode;
     final repo = healthRepository ??
         (demoMode ? MockHealthRepository() : HealthKitRepository());
 

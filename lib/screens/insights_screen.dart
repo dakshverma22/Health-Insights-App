@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/daily_health_summary.dart';
+import '../platform_health_config.dart';
 import '../services/health_repository.dart';
 import '../widgets/demo_mode_card.dart';
 import '../widgets/loading_state.dart';
@@ -23,6 +24,7 @@ class InsightsScreen extends StatefulWidget {
 class _InsightsScreenState extends State<InsightsScreen> {
   late Future<void> _loadingFuture;
   List<DailyHealthSummary> _last7Days = [];
+  HealthKitAuthorizationState _authState = HealthKitAuthorizationState.notRequested;
   bool _hasError = false;
   bool _hasNoData = false;
 
@@ -34,6 +36,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   Future<void> _loadData() async {
     try {
+      final authState = await healthRepository.getAuthorizationState();
+      setState(() => _authState = authState);
+
+      if (authState != HealthKitAuthorizationState.granted) {
+        return;
+      }
+
       final data = await healthRepository.getLast7DaysHealthData();
       setState(() {
         _last7Days = data;
@@ -102,7 +111,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isDemoMode ? 'Android Demo Insights' : 'Insights'),
+        title: Text(widget.isDemoMode ? 'Demo Insights' : 'Insights'),
         centerTitle: true,
         elevation: 0,
       ),
@@ -121,6 +130,26 @@ class _InsightsScreenState extends State<InsightsScreen> {
             );
           }
 
+          if (_authState != HealthKitAuthorizationState.granted) {
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: EdgeInsets.all(16),
+                children: [
+                  NoDataState(
+                    title: _authState == HealthKitAuthorizationState.denied
+                        ? PlatformHealthConfig.accessDeniedTitle
+                        : PlatformHealthConfig.accessRequiredTitle,
+                    description: _authState == HealthKitAuthorizationState.denied
+                        ? PlatformHealthConfig.deniedDescription
+                        : PlatformHealthConfig.permissionDescription,
+                    onRetry: _refresh,
+                  ),
+                ],
+              ),
+            );
+          }
+
           if (_hasNoData || _last7Days.isEmpty) {
             return RefreshIndicator(
               onRefresh: _refresh,
@@ -129,9 +158,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 children: [
                   if (widget.isDemoMode) ...[
                     DemoModeCard(
-                      title: 'Android emulator mode',
+                      title: 'Demo mode',
                       description:
-                          'Insights are calculated from simulated health data so you can test the full flow on Android.',
+                          'Insights are calculated from sample health data.',
                     ),
                     SizedBox(height: 16),
                   ],
@@ -158,9 +187,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
               children: [
                 if (widget.isDemoMode) ...[
                   DemoModeCard(
-                    title: 'Android emulator mode',
+                    title: 'Demo mode',
                     description:
-                        'These insights use generated data, so they are easy to test without a real device.',
+                        'These insights use generated sample data.',
                   ),
                   SizedBox(height: 16),
                 ],

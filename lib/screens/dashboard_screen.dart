@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/daily_health_summary.dart';
+import '../platform_health_config.dart';
 import '../services/health_repository.dart';
+import '../services/health_kit_repository.dart';
 import '../widgets/demo_mode_card.dart';
 import '../widgets/loading_state.dart';
 import '../widgets/metric_card.dart';
@@ -98,7 +101,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isDemoMode ? 'Android Demo Dashboard' : 'Health Dashboard'),
+        title: Text(widget.isDemoMode ? 'Demo Dashboard' : 'Health Dashboard'),
         centerTitle: true,
         elevation: 0,
       ),
@@ -127,18 +130,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   if (widget.isDemoMode) ...[
                     DemoModeCard(
-                      title: 'Android emulator mode',
+                      title: 'Demo mode',
                       description:
-                          'This app is using simulated health data so you can test it without any Apple Health settings.',
+                          'Sample health data is shown. Run without DEMO_MODE on a real device for live data.',
                     ),
                     SizedBox(height: 16),
                   ],
                   PermissionCard(
-                    title: widget.isDemoMode ? 'Demo data ready' : 'HealthKit Access Required',
-                    description:
-                        widget.isDemoMode
-                            ? 'No permission prompt is needed on Android. Use the sample data below and refresh anytime.'
-                            : 'This app needs access to your health data to display your step count and sleep information.',
+                    title: widget.isDemoMode
+                        ? 'Demo data ready'
+                        : PlatformHealthConfig.accessRequiredTitle,
+                    description: widget.isDemoMode
+                        ? 'No permission prompt is needed in demo mode. Tap Grant Access to load sample data.'
+                        : PlatformHealthConfig.permissionDescription,
                     onRequestPermission: _requestPermission,
                     isLoading: _isRequestingPermission,
                   ),
@@ -167,12 +171,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           SizedBox(height: 16),
                           Text(
-                            'HealthKit Access Denied',
+                            PlatformHealthConfig.accessDeniedTitle,
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           SizedBox(height: 8),
                           Text(
-                            'You denied access to your health data. To use this app, please go to Settings > Health > Data Access & Devices and grant this app permission.',
+                            PlatformHealthConfig.deniedDescription,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           SizedBox(height: 20),
@@ -210,14 +214,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           SizedBox(height: 16),
                           Text(
-                            'HealthKit Unavailable',
+                            PlatformHealthConfig.unavailableTitle,
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           SizedBox(height: 8),
                           Text(
-                            'HealthKit is not available on this device. This app requires HealthKit to function.',
+                            PlatformHealthConfig.unavailableDescription,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
+                          if (defaultTargetPlatform == TargetPlatform.android &&
+                              widget.healthRepository is HealthKitRepository) ...[
+                            SizedBox(height: 20),
+                            ElevatedButton(
+                              onPressed: () async {
+                                await (widget.healthRepository as HealthKitRepository)
+                                    .installHealthConnect();
+                              },
+                              child: Text('Install Health Connect'),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -237,9 +252,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     if (widget.isDemoMode) ...[
                       DemoModeCard(
-                        title: 'Demo data active',
+                        title: 'Demo mode',
                         description:
-                            'You can run this screen on an Android emulator with simulated step and sleep data.',
+                            'Sample step and sleep data for UI testing.',
                       ),
                       SizedBox(height: 16),
                     ],
@@ -261,9 +276,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   if (widget.isDemoMode) ...[
                     DemoModeCard(
-                      title: 'Android emulator mode',
+                      title: 'Demo mode',
                       description:
-                          'These values are simulated so you can use the app without HealthKit setup.',
+                          'These values are simulated sample data.',
                     ),
                     SizedBox(height: 16),
                   ],
