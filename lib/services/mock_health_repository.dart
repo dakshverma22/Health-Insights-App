@@ -3,17 +3,16 @@ import 'health_repository.dart';
 
 /// Mock implementation of HealthRepository for testing and Android
 class MockHealthRepository implements HealthRepository {
-  HealthKitAuthorizationState _authState = HealthKitAuthorizationState.granted;
+  HealthAuthorizationState _authState;
   final bool _shouldFail;
 
   MockHealthRepository({
-    HealthKitAuthorizationState initialState = HealthKitAuthorizationState.granted,
-    bool shouldFail = false,
-  })  : _authState = initialState,
-        _shouldFail = shouldFail;
+    HealthAuthorizationState initialState = HealthAuthorizationState.granted,
+    this._shouldFail = false,
+  }) : _authState = initialState;
 
   @override
-  Future<HealthKitAuthorizationState> getAuthorizationState() async {
+  Future<HealthAuthorizationState> getAuthorizationState() async {
     if (_shouldFail) {
       throw Exception('Mock authorization failure');
     }
@@ -21,18 +20,18 @@ class MockHealthRepository implements HealthRepository {
   }
 
   @override
-  Future<HealthKitAuthorizationState> requestAuthorization() async {
+  Future<HealthAuthorizationState> requestAuthorization() async {
     if (_shouldFail) {
-      _authState = HealthKitAuthorizationState.denied;
+      _authState = HealthAuthorizationState.denied;
     } else {
-      _authState = HealthKitAuthorizationState.granted;
+      _authState = HealthAuthorizationState.granted;
     }
     return _authState;
   }
 
   @override
   Future<int?> getTodaySteps() async {
-    if (_authState != HealthKitAuthorizationState.granted) {
+    if (_authState != HealthAuthorizationState.granted) {
       return null;
     }
     return 8234; // Sample step count
@@ -40,7 +39,7 @@ class MockHealthRepository implements HealthRepository {
 
   @override
   Future<List<DailyHealthSummary>> getLast7DaysSteps() async {
-    if (_authState != HealthKitAuthorizationState.granted) {
+    if (_authState != HealthAuthorizationState.granted) {
       return [];
     }
 
@@ -51,15 +50,14 @@ class MockHealthRepository implements HealthRepository {
       return DailyHealthSummary(
         date: date,
         steps: steps,
-        sleepMinutes: null,
-        sleepSource: SleepDataSource.healthKit,
+        sleepSource: SleepDataSource.healthConnect,
       );
     });
   }
 
   @override
   Future<List<DailyHealthSummary>> getLast7DaysSleep() async {
-    if (_authState != HealthKitAuthorizationState.granted) {
+    if (_authState != HealthAuthorizationState.granted) {
       return [];
     }
 
@@ -70,7 +68,6 @@ class MockHealthRepository implements HealthRepository {
       final sleepMinutes = 420 + (index * 10);
       return DailyHealthSummary(
         date: date,
-        steps: null,
         sleepMinutes: sleepMinutes,
         sleepSource: SleepDataSource.sample,
       );
@@ -83,7 +80,7 @@ class MockHealthRepository implements HealthRepository {
       throw Exception('Mock failure');
     }
 
-    if (_authState != HealthKitAuthorizationState.granted) {
+    if (_authState != HealthAuthorizationState.granted) {
       return [];
     }
 

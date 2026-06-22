@@ -4,10 +4,7 @@ import 'package:flutter/material.dart';
 class LoadingState extends StatelessWidget {
   final String? message;
 
-  const LoadingState({
-    Key? key,
-    this.message,
-  }) : super(key: key);
+  const LoadingState({super.key, this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -15,9 +12,9 @@ class LoadingState extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(),
+          const CircularProgressIndicator(),
           if (message != null) ...[
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             Text(
               message!,
               style: Theme.of(context).textTheme.bodyMedium,

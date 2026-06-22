@@ -9,13 +9,13 @@ class MetricCard extends StatelessWidget {
   final bool isError;
 
   const MetricCard({
-    Key? key,
+    super.key,
     required this.title,
     this.value,
     required this.unit,
     this.description,
     this.isError = false,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +26,7 @@ class MetricCard extends StatelessWidget {
       ),
       color: isError ? Colors.red[50] : Colors.white,
       child: Padding(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -34,11 +34,11 @@ class MetricCard extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey[600],
-                    fontWeight: FontWeight.w500,
-                  ),
+                color: Colors.grey[600],
+                fontWeight: FontWeight.w500,
+              ),
             ),
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             if (value != null)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -46,27 +46,29 @@ class MetricCard extends StatelessWidget {
                 children: [
                   Text(
                     value!,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isError ? Colors.red : Colors.black,
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: isError ? Colors.red : Colors.black,
+                    ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Text(
                     unit,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey[600],
-                        ),
+                      color: Colors.grey[600],
+                    ),
                   ),
                 ],
               ),
             if (description != null) ...[
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
                 description!,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey[700],
-                    ),
+                  color: Colors.grey[700],
+                ),
               ),
             ],
           ],

@@ -24,7 +24,7 @@ void main() {
     test('getLast7DaysHealthData combines steps and sleep', () async {
       final data = await repository.getLast7DaysHealthData();
       expect(data.length, 7);
-      
+
       // Verify all days have data
       for (final day in data) {
         expect(day.steps, isNotNull);
@@ -39,14 +39,14 @@ void main() {
     });
 
     test('Missing step data returns null', () async {
-      final repo = MockHealthRepository(shouldFail: false);
+      final repo = MockHealthRepository();
       final steps = await repo.getTodaySteps();
       expect(steps, isNotNull);
     });
 
     test('Permission denied returns empty data', () async {
       final repo = MockHealthRepository(
-        initialState: HealthKitAuthorizationState.denied,
+        initialState: HealthAuthorizationState.denied,
       );
       final steps = await repo.getLast7DaysSteps();
       expect(steps.isEmpty, true);
@@ -89,27 +89,27 @@ void main() {
   group('Authorization state tests', () {
     test('Initial state is not requested', () async {
       final repo = MockHealthRepository(
-        initialState: HealthKitAuthorizationState.notRequested,
+        initialState: HealthAuthorizationState.notRequested,
       );
       final state = await repo.getAuthorizationState();
-      expect(state, HealthKitAuthorizationState.notRequested);
+      expect(state, HealthAuthorizationState.notRequested);
     });
 
     test('Request authorization changes state to granted', () async {
       final repo = MockHealthRepository(
-        initialState: HealthKitAuthorizationState.notRequested,
+        initialState: HealthAuthorizationState.notRequested,
       );
       final state = await repo.requestAuthorization();
-      expect(state, HealthKitAuthorizationState.granted);
+      expect(state, HealthAuthorizationState.granted);
     });
 
     test('Request authorization with failure returns denied', () async {
       final repo = MockHealthRepository(
-        initialState: HealthKitAuthorizationState.notRequested,
+        initialState: HealthAuthorizationState.notRequested,
         shouldFail: true,
       );
       final state = await repo.requestAuthorization();
-      expect(state, HealthKitAuthorizationState.denied);
+      expect(state, HealthAuthorizationState.denied);
     });
   });
 }

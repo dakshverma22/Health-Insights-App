@@ -24,9 +24,13 @@ class InsightsScreen extends StatefulWidget {
 class _InsightsScreenState extends State<InsightsScreen> {
   late Future<void> _loadingFuture;
   List<DailyHealthSummary> _last7Days = [];
-  HealthKitAuthorizationState _authState = HealthKitAuthorizationState.notRequested;
+  HealthAuthorizationState _authState = HealthAuthorizationState.notRequested;
   bool _hasError = false;
   bool _hasNoData = false;
+
+  void _log(String message) {
+    debugPrint('[InsightsLoad] $message');
+  }
 
   @override
   void initState() {
@@ -36,76 +40,83 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   Future<void> _loadData() async {
     try {
-      final authState = await healthRepository.getAuthorizationState();
+      _log('Loading insights data.');
+      final authState =
+          await widget.healthRepository.getAuthorizationState();
+      _log('Authorization state: $authState.');
       setState(() => _authState = authState);
 
-      if (authState != HealthKitAuthorizationState.granted) {
+      if (authState != HealthAuthorizationState.granted) {
+        _log('Stopping load because authorization is not granted.');
         return;
       }
 
-      final data = await healthRepository.getLast7DaysHealthData();
+      final data = await widget.healthRepository.getLast7DaysHealthData();
+      _log('Fetched ${data.length} merged days.');
+      _log(
+        'Merged days: ${data.map((day) => '${day.date.toIso8601String().split('T').first}(steps=${day.steps}, sleep=${day.sleepMinutes})').join(' | ')}',
+      );
       setState(() {
         _last7Days = data;
-        _hasNoData = data.isEmpty || _hasNoStepData(data);
+        _hasNoData = data.isEmpty || _allStepsNull(data);
+        _log('hasNoData=$_hasNoData.');
       });
     } catch (e) {
+      _log('Insights load failed: $e');
       setState(() => _hasError = true);
     }
   }
 
-  bool _hasNoStepData(List<DailyHealthSummary> data) {
-    return data.every((day) => day.steps == null);
-  }
-
-  int _calculateAverageSteps(List<DailyHealthSummary> data) {
-    final stepsData = data.where((day) => day.steps != null).toList();
-    if (stepsData.isEmpty) return 0;
-
-    final total = stepsData.fold<int>(0, (sum, day) => sum + (day.steps ?? 0));
-    return total ~/ stepsData.length;
-  }
-
-  int _calculateAverageSleep(List<DailyHealthSummary> data) {
-    final sleepData = data.where((day) => day.sleepMinutes != null).toList();
-    if (sleepData.isEmpty) return 0;
-
-    final total = sleepData.fold<int>(0, (sum, day) => sum + (day.sleepMinutes ?? 0));
-    return total ~/ sleepData.length;
-  }
-
-  String _getMostActiveDay(List<DailyHealthSummary> data) {
-    final stepsData = data.where((day) => day.steps != null).toList();
-    if (stepsData.isEmpty) return '';
-
-    DailyHealthSummary mostActive = stepsData.first;
-    for (final day in stepsData) {
-      if ((day.steps ?? 0) > (mostActive.steps ?? 0)) {
-        mostActive = day;
-      }
-    }
-
-    return _getDayName(mostActive.date);
-  }
-
-  String _getDayName(DateTime date) {
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    return days[date.weekday - 1];
-  }
-
-  String _formatMinutesToHours(int minutes) {
-    final hours = minutes ~/ 60;
-    final mins = minutes % 60;
-    if (mins == 0) {
-      return '$hours h';
-    }
-    return '$hours h ${mins}m';
-  }
-
   Future<void> _refresh() async {
+    _log('Refreshing insights.');
     await _loadData();
   }
 
-  HealthRepository get healthRepository => widget.healthRepository;
+  // ---------------------------------------------------------------------------
+  // Helpers — pure functions that do not depend on widget state
+  // ---------------------------------------------------------------------------
+
+  static bool _allStepsNull(List<DailyHealthSummary> data) =>
+      data.every((day) => day.steps == null);
+
+  static int _averageSteps(List<DailyHealthSummary> data) {
+    final days = data.where((d) => d.steps != null).toList();
+    if (days.isEmpty) return 0;
+    return days.fold<int>(0, (sum, d) => sum + d.steps!) ~/ days.length;
+  }
+
+  static int _averageSleep(List<DailyHealthSummary> data) {
+    final days = data.where((d) => d.sleepMinutes != null).toList();
+    if (days.isEmpty) return 0;
+    return days.fold<int>(0, (sum, d) => sum + d.sleepMinutes!) ~/
+        days.length;
+  }
+
+  static String _mostActiveDay(List<DailyHealthSummary> data) {
+    final days = data.where((d) => d.steps != null).toList();
+    if (days.isEmpty) return '';
+    final best = days.reduce((a, b) => a.steps! > b.steps! ? a : b);
+    return _dayName(best.date);
+  }
+
+  static String _dayName(DateTime date) {
+    const names = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    return names[date.weekday - 1];
+  }
+
+  static String _formatMinutesToHours(int minutes) {
+    final hours = minutes ~/ 60;
+    final mins = minutes % 60;
+    return mins == 0 ? '$hours h' : '$hours h ${mins}m';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,30 +130,33 @@ class _InsightsScreenState extends State<InsightsScreen> {
         future: _loadingFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return LoadingState(message: 'Loading insights...');
+            return const LoadingState(message: 'Loading insights...');
           }
 
           if (_hasError) {
             return NoDataState(
               title: 'Error Loading Insights',
-              description: 'Unable to fetch insight data. Please try again.',
+              description:
+                  'Unable to fetch insight data. Please try again.',
               onRetry: _refresh,
             );
           }
 
-          if (_authState != HealthKitAuthorizationState.granted) {
+          if (_authState != HealthAuthorizationState.granted) {
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 children: [
                   NoDataState(
-                    title: _authState == HealthKitAuthorizationState.denied
-                        ? PlatformHealthConfig.accessDeniedTitle
-                        : PlatformHealthConfig.accessRequiredTitle,
-                    description: _authState == HealthKitAuthorizationState.denied
-                        ? PlatformHealthConfig.deniedDescription
-                        : PlatformHealthConfig.permissionDescription,
+                    title:
+                        _authState == HealthAuthorizationState.denied
+                            ? PlatformHealthConfig.accessDeniedTitle
+                            : PlatformHealthConfig.accessRequiredTitle,
+                    description:
+                        _authState == HealthAuthorizationState.denied
+                            ? PlatformHealthConfig.deniedDescription
+                            : PlatformHealthConfig.permissionDescription,
                     onRetry: _refresh,
                   ),
                 ],
@@ -154,15 +168,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 children: [
                   if (widget.isDemoMode) ...[
-                    DemoModeCard(
+                    const DemoModeCard(
                       title: 'Demo mode',
                       description:
                           'Insights are calculated from sample health data.',
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                   ],
                   NoDataState(
                     title: 'Not Enough Data',
@@ -175,78 +189,93 @@ class _InsightsScreenState extends State<InsightsScreen> {
             );
           }
 
-          final avgSteps = _calculateAverageSteps(_last7Days);
-          final avgSleep = _calculateAverageSleep(_last7Days);
-          final mostActiveDay = _getMostActiveDay(_last7Days);
-          final hasMostActiveDay = _last7Days.any((day) => day.steps != null);
+          final avgSteps = _averageSteps(_last7Days);
+          final avgSleep = _averageSleep(_last7Days);
+          final mostActive = _mostActiveDay(_last7Days);
+          final hasMostActive = _last7Days.any((d) => d.steps != null);
 
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               children: [
                 if (widget.isDemoMode) ...[
-                  DemoModeCard(
+                  const DemoModeCard(
                     title: 'Demo mode',
-                    description:
-                        'These insights use generated sample data.',
+                    description: 'These insights use generated sample data.',
                   ),
-                  SizedBox(height: 16),
+                  const SizedBox(height: 16),
                 ],
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 MetricCard(
                   title: '7-Day Average Steps',
                   value: avgSteps.toString(),
                   unit: 'steps per day',
                 ),
-                SizedBox(height: 16),
+                const SizedBox(height: 16),
                 MetricCard(
                   title: '7-Day Average Sleep',
                   value: _formatMinutesToHours(avgSleep),
                   unit: 'per night',
                 ),
-                SizedBox(height: 16),
-                Card(
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Most Active Day',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Colors.grey[600],
-                                fontWeight: FontWeight.w500,
-                              ),
-                        ),
-                        SizedBox(height: 12),
-                        if (hasMostActiveDay)
-                          Text(
-                            'Your most active day is $mostActiveDay.',
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          )
-                        else
-                          Text(
-                            'Not enough step data yet to find your most active day.',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: Colors.grey[700],
-                                ),
-                          ),
-                      ],
-                    ),
-                  ),
+                const SizedBox(height: 16),
+                _MostActiveDayCard(
+                  hasMostActiveDay: hasMostActive,
+                  mostActiveDay: mostActive,
                 ),
               ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _MostActiveDayCard extends StatelessWidget {
+  final bool hasMostActiveDay;
+  final String mostActiveDay;
+
+  const _MostActiveDayCard({
+    required this.hasMostActiveDay,
+    required this.mostActiveDay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Most Active Day',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Colors.grey[600],
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              hasMostActiveDay
+                  ? 'Your most active day is $mostActiveDay.'
+                  : 'Not enough step data yet to find your most active day.',
+              style: hasMostActiveDay
+                  ? Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)
+                  : Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(
+                      color: Colors.grey[700],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

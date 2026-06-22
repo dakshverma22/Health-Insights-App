@@ -3,34 +3,46 @@ import 'package:health/health.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/daily_health_summary.dart';
 import 'health_repository.dart';
+import 'step_aggregation.dart';
 
-/// Reads step and sleep data from HealthKit (iOS) or Health Connect (Android).
-class HealthKitRepository implements HealthRepository {
+/// Reads step and sleep data from Android Health Connect.
+class HealthConnectRepository implements HealthRepository {
   final Health _health = Health();
   Future<void>? _configureFuture;
-  HealthKitAuthorizationState _authState =
-      HealthKitAuthorizationState.notRequested;
+  HealthAuthorizationState _authState = HealthAuthorizationState.notRequested;
 
-  static const _types = [
-    HealthDataType.STEPS,
-    HealthDataType.SLEEP_ASLEEP,
-  ];
+  void _log(String message) {
+    debugPrint('[HealthFetch] $message');
+  }
 
-  static const _permissions = [
-    HealthDataAccess.READ,
-    HealthDataAccess.READ,
-    HealthDataAccess.READ,
-  ];
+  String _describeSteps(List<DailyHealthSummary> summaries) {
+    return summaries
+        .map(
+          (day) =>
+              '${day.date.toIso8601String().split('T').first}:${day.steps ?? 0}',
+        )
+        .join(', ');
+  }
+
+  String _describeSleep(List<DailyHealthSummary> summaries) {
+    return summaries
+        .map(
+          (day) =>
+              '${day.date.toIso8601String().split('T').first}:${day.sleepMinutes ?? 0}',
+        )
+        .join(', ');
+  }
+
+  static const _types = [HealthDataType.STEPS, HealthDataType.SLEEP_ASLEEP];
+
+  static const _permissions = [HealthDataAccess.READ, HealthDataAccess.READ];
 
   Future<void> _ensureConfigured() async {
     _configureFuture ??= _health.configure();
     await _configureFuture!;
   }
 
-  Future<void> _ensureAndroidPermissions() async {
-    if (defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
+  Future<void> _ensureActivityRecognitionPermission() async {
     await Permission.activityRecognition.request();
   }
 
@@ -41,17 +53,19 @@ class HealthKitRepository implements HealthRepository {
   }
 
   @override
-  Future<HealthKitAuthorizationState> getAuthorizationState() async {
+  Future<HealthAuthorizationState> getAuthorizationState() async {
     await _ensureConfigured();
 
-    if (defaultTargetPlatform == TargetPlatform.android &&
-        !await _health.isHealthConnectAvailable()) {
-      _authState = HealthKitAuthorizationState.unavailable;
+    _log('Checking Health Connect authorization state.');
+
+    if (!await _health.isHealthConnectAvailable()) {
+      _log('Health Connect is not available.');
+      _authState = HealthAuthorizationState.unavailable;
       return _authState;
     }
 
-    if (_authState == HealthKitAuthorizationState.granted ||
-        _authState == HealthKitAuthorizationState.denied) {
+    if (_authState == HealthAuthorizationState.granted ||
+        _authState == HealthAuthorizationState.denied) {
       return _authState;
     }
 
@@ -60,40 +74,46 @@ class HealthKitRepository implements HealthRepository {
       permissions: _permissions,
     );
 
+    _log('hasPermissions returned $hasPermissions.');
+
     if (hasPermissions == true) {
-      _authState = HealthKitAuthorizationState.granted;
+      _authState = HealthAuthorizationState.granted;
     }
 
     return _authState;
   }
 
   @override
-  Future<HealthKitAuthorizationState> requestAuthorization() async {
+  Future<HealthAuthorizationState> requestAuthorization() async {
     await _ensureConfigured();
 
-    if (defaultTargetPlatform == TargetPlatform.android &&
-        !await _health.isHealthConnectAvailable()) {
-      _authState = HealthKitAuthorizationState.unavailable;
+    _log('Requesting Health Connect authorization.');
+
+    if (!await _health.isHealthConnectAvailable()) {
+      _log('Health Connect unavailable during requestAuthorization.');
+      _authState = HealthAuthorizationState.unavailable;
       return _authState;
     }
 
     try {
-      _authState = HealthKitAuthorizationState.requested;
+      _authState = HealthAuthorizationState.requested;
 
-      await _ensureAndroidPermissions();
+      await _ensureActivityRecognitionPermission();
 
       final authorized = await _health.requestAuthorization(
         _types,
         permissions: _permissions,
       );
 
+      _log('requestAuthorization returned $authorized.');
+
       _authState = authorized
-          ? HealthKitAuthorizationState.granted
-          : HealthKitAuthorizationState.denied;
+          ? HealthAuthorizationState.granted
+          : HealthAuthorizationState.denied;
 
       return _authState;
     } catch (e) {
-      _authState = HealthKitAuthorizationState.error;
+      _authState = HealthAuthorizationState.error;
       return _authState;
     }
   }
@@ -104,9 +124,13 @@ class HealthKitRepository implements HealthRepository {
       final now = DateTime.now();
       final midnight = DateTime(now.year, now.month, now.day);
 
+      _log('Fetching today steps from $midnight to $now.');
+
       final steps = await _health.getTotalStepsInInterval(midnight, now);
+      _log('Today steps result: $steps.');
       return steps;
     } catch (e) {
+      _log('Today steps fetch failed: $e');
       return null;
     }
   }
@@ -116,52 +140,35 @@ class HealthKitRepository implements HealthRepository {
     try {
       final now = DateTime.now();
       final sevenDaysAgo = now.subtract(const Duration(days: 6));
+      final start = DateTime(
+        sevenDaysAgo.year,
+        sevenDaysAgo.month,
+        sevenDaysAgo.day,
+      );
+
+      _log('Fetching step data from $start to $now.');
 
       final stepsData = await _health.getHealthDataFromTypes(
         types: [HealthDataType.STEPS],
-        startTime: DateTime(
-          sevenDaysAgo.year,
-          sevenDaysAgo.month,
-          sevenDaysAgo.day,
-        ),
+        startTime: start,
         endTime: now,
       );
 
-      final stepsByDate = <DateTime, int>{};
-
-      for (var i = 0; i < 7; i++) {
-        final date = DateTime(now.year, now.month, now.day - (6 - i));
-        stepsByDate[date] = 0;
+      _log('Fetched ${stepsData.length} step records.');
+      if (stepsData.isNotEmpty) {
+        _log(
+          'First step record: ${stepsData.first.dateFrom} -> ${stepsData.first.value}.',
+        );
+        _log(
+          'Last step record: ${stepsData.last.dateFrom} -> ${stepsData.last.value}.',
+        );
       }
 
-      for (final data in stepsData) {
-        final dataDate = data.dateFrom;
-        final date = DateTime(dataDate.year, dataDate.month, dataDate.day);
-
-        var value = 0;
-        if (data.value is int) {
-          value = data.value as int;
-        } else if (data.value is double) {
-          value = (data.value as double).toInt();
-        }
-
-        stepsByDate[date] = (stepsByDate[date] ?? 0) + value;
-      }
-
-      final summaries = stepsByDate.entries
-          .map(
-            (entry) => DailyHealthSummary(
-              date: entry.key,
-              steps: entry.value > 0 ? entry.value : null,
-              sleepMinutes: null,
-              sleepSource: SleepDataSource.healthKit,
-            ),
-          )
-          .toList();
-
-      summaries.sort((a, b) => a.date.compareTo(b.date));
+      final summaries = aggregateDailySteps(stepsData, now: now);
+      _log('Step summaries: ${_describeSteps(summaries)}');
       return summaries;
     } catch (e) {
+      _log('Step summary fetch failed: $e');
       return [];
     }
   }
@@ -171,16 +178,21 @@ class HealthKitRepository implements HealthRepository {
     try {
       final now = DateTime.now();
       final sevenDaysAgo = now.subtract(const Duration(days: 6));
+      final start = DateTime(
+        sevenDaysAgo.year,
+        sevenDaysAgo.month,
+        sevenDaysAgo.day,
+      );
+
+      _log('Fetching sleep data from $start to $now.');
 
       final sleepData = await _health.getHealthDataFromTypes(
-        types: [HealthDataType.SLEEP_ASLEEP],
-        startTime: DateTime(
-          sevenDaysAgo.year,
-          sevenDaysAgo.month,
-          sevenDaysAgo.day,
-        ),
+        types: [HealthDataType.SLEEP_ASLEEP, HealthDataType.SLEEP_SESSION],
+        startTime: start,
         endTime: now,
       );
+
+      _log('Fetched ${sleepData.length} sleep records.');
 
       final sleepByDate = <DateTime, int>{};
 
@@ -200,26 +212,29 @@ class HealthKitRepository implements HealthRepository {
           .map(
             (entry) => DailyHealthSummary(
               date: entry.key,
-              steps: null,
               sleepMinutes: entry.value > 0 ? entry.value : null,
-              sleepSource: SleepDataSource.healthKit,
+              sleepSource: SleepDataSource.healthConnect,
             ),
           )
           .toList();
 
       summaries.sort((a, b) => a.date.compareTo(b.date));
+      _log('Sleep summaries: ${_describeSleep(summaries)}');
       return summaries;
     } catch (e) {
+      _log('Sleep summary fetch failed: $e');
       return [];
     }
   }
 
   @override
   Future<List<DailyHealthSummary>> getLast7DaysHealthData() async {
+    _log('Fetching merged 7-day health data.');
     final stepsSummaries = await getLast7DaysSteps();
     final sleepSummaries = await getLast7DaysSleep();
 
     final merged = <DateTime, DailyHealthSummary>{};
+    final today = DateTime.now();
 
     for (final summary in stepsSummaries) {
       merged[summary.date] = summary;
@@ -240,30 +255,23 @@ class HealthKitRepository implements HealthRepository {
     }
 
     for (var i = 0; i < 7; i++) {
-      final now = DateTime.now();
-      final date = DateTime(now.year, now.month, now.day - (6 - i));
+      final date = DateTime(today.year, today.month, today.day - (6 - i));
       if (merged[date] == null) {
         merged[date] = DailyHealthSummary(
           date: date,
-          steps: null,
-          sleepMinutes: null,
-          sleepSource: SleepDataSource.sample,
+          sleepSource: SleepDataSource.healthConnect,
         );
-      } else {
-        final existing = merged[date]!;
-        if (existing.sleepMinutes == null) {
-          merged[date] = DailyHealthSummary(
-            date: existing.date,
-            steps: existing.steps,
-            sleepMinutes: 450,
-            sleepSource: SleepDataSource.sample,
-          );
-        }
       }
+      // No sample-data fallback: if sleepMinutes is null, leave it null so
+      // the UI can show a proper "no data" state instead of fake values.
     }
 
     final summaries = merged.values.toList();
     summaries.sort((a, b) => a.date.compareTo(b.date));
+    _log('Merged summaries count: ${summaries.length}.');
+    _log(
+      'Merged summaries: ${summaries.map((day) => '${day.date.toIso8601String().split('T').first}(steps=${day.steps}, sleep=${day.sleepMinutes})').join(' | ')}',
+    );
     return summaries;
   }
 }

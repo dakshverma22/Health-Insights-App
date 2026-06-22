@@ -1,7 +1,7 @@
 import '../models/daily_health_summary.dart';
 
-/// Authorization state for HealthKit access
-enum HealthKitAuthorizationState {
+/// Authorization state for access to Health Connect.
+enum HealthAuthorizationState {
   notRequested,
   requested,
   granted,
@@ -13,10 +13,10 @@ enum HealthKitAuthorizationState {
 /// Abstract repository for health data
 abstract class HealthRepository {
   /// Get the current authorization state
-  Future<HealthKitAuthorizationState> getAuthorizationState();
+  Future<HealthAuthorizationState> getAuthorizationState();
 
-  /// Request HealthKit authorization for steps and sleep
-  Future<HealthKitAuthorizationState> requestAuthorization();
+  /// Request Health Connect authorization for steps and sleep.
+  Future<HealthAuthorizationState> requestAuthorization();
 
   /// Get today's step count (from midnight to now)
   Future<int?> getTodaySteps();

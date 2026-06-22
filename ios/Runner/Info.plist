@@ -63,10 +63,6 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-			<key>NSHealthShareUsageDescription</key>
-			<string>We need access to your health data to display your step count and sleep information.</string>
-			<key>NSHealthUpdateUsageDescription</key>
-			<string>This app requires read-only access to your health data.</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
